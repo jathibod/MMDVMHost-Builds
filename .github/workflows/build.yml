@@ -15,7 +15,7 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Clone DMRGateway
-        run: git clone https:// github.com /g4klx/DMRGateway.git
+        run: git clone https://github.com/g4klx/DMRGateway.git
 
       - name: Patch Simplex Hotspot Flag for BrandMeister
         run: |
