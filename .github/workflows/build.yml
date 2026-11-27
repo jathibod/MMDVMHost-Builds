@@ -1,3 +1,29 @@
+name: build-dmrgateway
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: windows-x64
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Clone DMRGateway
+        run: git clone https://github.com/g4klx/DMRGateway.git
+
+      - name: Install dependencies
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $vcpkgRoot) { $vcpkgRoot = "C:\\vcpkg" }
+          & "$vcpkgRoot\\vcpkg.exe" install mosquitto nlohmann-json --triplet x64-windows-static
+
       - name: Build
         run: |
           New-Item -ItemType Directory -Force -Path artifacts\x64 | Out-Null
@@ -35,3 +61,15 @@
           $propsLines | Set-Content Directory.Build.props
           msbuild DMRGateway.vcxproj /m /p:Configuration=Release /p:Platform=x64 2>&1 | Tee-Object -FilePath ..\artifacts\x64\build.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Collect artifacts
+        run: |
+          Get-ChildItem -Path DMRGateway -Filter DMRGateway.exe -Recurse |
+            Select-Object -First 1 |
+            Copy-Item -Destination artifacts\x64\ -Force
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmrgateway-windows-x64
+          path: artifacts/x64
