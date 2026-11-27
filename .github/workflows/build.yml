@@ -16,7 +16,7 @@ jobs:
 
       - name: Clone DMRGateway
         run: git clone https://github.com/g4klx/DMRGateway.git
-
+        
       - name: Install dependencies
         run: |
           $ErrorActionPreference = "Stop"
