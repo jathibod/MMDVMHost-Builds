@@ -15,13 +15,14 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Clone DMRGateway
-        run: git clone https://github.com/g4klx/DMRGateway.git
+        run: git clone https:// github.com /g4klx/DMRGateway.git
 
       - name: Patch Simplex Hotspot Flag for BrandMeister
         run: |
           Get-ChildItem -Path DMRGateway -Filter "*.cpp" | ForEach-Object {
             $c = Get-Content $_.FullName -Raw
             $orig = $c
+            $c = $c -replace "'3',", "'2',"
             $c = $c -replace '3%-124\.124s', '2%-124.124s'
             $c = $c -replace '"MMDVM"', '"MMDVM_HS_Hat"'
             if ($c -ne $orig) {
