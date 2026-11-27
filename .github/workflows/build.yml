@@ -16,7 +16,7 @@ jobs:
 
       - name: Clone DMRGateway
         run: git clone https://github.com/g4klx/DMRGateway.git
-        
+
       - name: Install dependencies
         run: |
           $ErrorActionPreference = "Stop"
@@ -27,35 +27,39 @@ jobs:
       - name: Build
         run: |
           New-Item -ItemType Directory -Force -Path artifacts\x64 | Out-Null
-          cd DMRGateway
           $ErrorActionPreference = "Stop"
           $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
           if (-not $vcpkgRoot) { $vcpkgRoot = "C:\\vcpkg" }
-          $env:VCPKG_INCLUDE = "$vcpkgRoot\\installed\\x64-windows-static\\include"
-          $env:VCPKG_LIB = "$vcpkgRoot\\installed\\x64-windows-static\\lib"
-          $mosquittoStatic = Join-Path $env:VCPKG_LIB "mosquitto_static.lib"
-          $mosquittoLib = Join-Path $env:VCPKG_LIB "mosquitto.lib"
+          $vcpkgInc = "$vcpkgRoot\\installed\\x64-windows-static\\include"
+          $vcpkgLib = "$vcpkgRoot\\installed\\x64-windows-static\\lib"
+
+          New-Item -ItemType Directory -Force -Path "C:\Program Files\mosquitto\devel" | Out-Null
+          Copy-Item -Path "$vcpkgInc\*" -Destination "C:\Program Files\mosquitto\devel\" -Recurse -Force
+          Copy-Item -Path "$vcpkgInc\nlohmann" -Destination "C:\Program Files\" -Recurse -Force
+
+          $mosquittoStatic = Join-Path $vcpkgLib "mosquitto_static.lib"
+          $mosquittoLib = Join-Path $vcpkgLib "mosquitto.lib"
           if ((Test-Path $mosquittoStatic) -and (-not (Test-Path $mosquittoLib))) {
             Copy-Item -Path $mosquittoStatic -Destination $mosquittoLib
           }
+
+          cd DMRGateway
+          $env:LIB = "$vcpkgLib;$env:LIB"
           $propsLines = @(
             '<Project>',
             '  <ItemDefinitionGroup>',
             '    <ClCompile>',
             '      <PreprocessorDefinitions>LIBMOSQUITTO_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>',
-            '      <AdditionalIncludeDirectories>$(VCPKG_INCLUDE);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>',
             '      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>',
             '    </ClCompile>',
             '    <Link>',
-            '      <AdditionalLibraryDirectories>$(VCPKG_LIB);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>',
-            '      <AdditionalDependencies>pthreadVC3.lib;libssl.lib;libcrypto.lib;crypt32.lib;%(AdditionalDependencies)</AdditionalDependencies>',
+            "      <AdditionalLibraryDirectories>$vcpkgLib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>",
+            '      <AdditionalDependencies>mosquitto.lib;pthreadVC3.lib;libssl.lib;libcrypto.lib;crypt32.lib;%(AdditionalDependencies)</AdditionalDependencies>',
             '    </Link>',
             '  </ItemDefinitionGroup>',
             '</Project>'
           )
           $propsLines | Set-Content Directory.Build.props
-          $gitVersion = (git rev-parse HEAD)
-          Set-Content GitVersion.h -Value ('const char *gitversion = "' + $gitVersion + '";')
           msbuild DMRGateway.vcxproj /m /p:Configuration=Release /p:Platform=x64 2>&1 | Tee-Object -FilePath ..\artifacts\x64\build.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
