@@ -1,29 +1,3 @@
-name: build-dmrgateway
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build-windows:
-    name: windows-x64
-    runs-on: windows-2022
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Clone DMRGateway
-        run: git clone https://github.com/g4klx/DMRGateway.git
-
-      - name: Install dependencies
-        run: |
-          $ErrorActionPreference = "Stop"
-          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
-          if (-not $vcpkgRoot) { $vcpkgRoot = "C:\\vcpkg" }
-          & "$vcpkgRoot\\vcpkg.exe" install mosquitto nlohmann-json --triplet x64-windows-static
-
       - name: Build
         run: |
           New-Item -ItemType Directory -Force -Path artifacts\x64 | Out-Null
@@ -33,18 +7,18 @@ jobs:
           $vcpkgInc = "$vcpkgRoot\\installed\\x64-windows-static\\include"
           $vcpkgLib = "$vcpkgRoot\\installed\\x64-windows-static\\lib"
 
-          New-Item -ItemType Directory -Force -Path "C:\Program Files\mosquitto\devel" | Out-Null
-          Copy-Item -Path "$vcpkgInc\*" -Destination "C:\Program Files\mosquitto\devel\" -Recurse -Force
-          Copy-Item -Path "$vcpkgInc\nlohmann" -Destination "C:\Program Files\" -Recurse -Force
-
           $mosquittoStatic = Join-Path $vcpkgLib "mosquitto_static.lib"
           $mosquittoLib = Join-Path $vcpkgLib "mosquitto.lib"
           if ((Test-Path $mosquittoStatic) -and (-not (Test-Path $mosquittoLib))) {
             Copy-Item -Path $mosquittoStatic -Destination $mosquittoLib
           }
 
+          New-Item -ItemType Directory -Force -Path "C:\Program Files\mosquitto\devel" | Out-Null
+          Copy-Item -Path "$vcpkgInc\*" -Destination "C:\Program Files\mosquitto\devel\" -Recurse -Force
+          Copy-Item -Path "$vcpkgInc\nlohmann" -Destination "C:\Program Files\" -Recurse -Force
+          Copy-Item -Path "$vcpkgLib\*" -Destination "C:\Program Files\mosquitto\devel\" -Recurse -Force
+
           cd DMRGateway
-          $env:LIB = "$vcpkgLib;$env:LIB"
           $propsLines = @(
             '<Project>',
             '  <ItemDefinitionGroup>',
@@ -53,8 +27,7 @@ jobs:
             '      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>',
             '    </ClCompile>',
             '    <Link>',
-            "      <AdditionalLibraryDirectories>$vcpkgLib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>",
-            '      <AdditionalDependencies>mosquitto.lib;pthreadVC3.lib;libssl.lib;libcrypto.lib;crypt32.lib;%(AdditionalDependencies)</AdditionalDependencies>',
+            '      <AdditionalDependencies>pthreadVC3.lib;libssl.lib;libcrypto.lib;crypt32.lib;%(AdditionalDependencies)</AdditionalDependencies>',
             '    </Link>',
             '  </ItemDefinitionGroup>',
             '</Project>'
@@ -62,15 +35,3 @@ jobs:
           $propsLines | Set-Content Directory.Build.props
           msbuild DMRGateway.vcxproj /m /p:Configuration=Release /p:Platform=x64 2>&1 | Tee-Object -FilePath ..\artifacts\x64\build.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Collect artifacts
-        run: |
-          Get-ChildItem -Path DMRGateway -Filter DMRGateway.exe -Recurse |
-            Select-Object -First 1 |
-            Copy-Item -Destination artifacts\x64\ -Force
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: dmrgateway-windows-x64
-          path: artifacts/x64
