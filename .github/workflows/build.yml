@@ -22,8 +22,7 @@ jobs:
           Get-ChildItem -Path DMRGateway -Filter "*.cpp" | ForEach-Object {
             $c = Get-Content $_.FullName -Raw
             $orig = $c
-            $c = $c -replace "'3',\s*m_url", "'2', m_url"
-            $c = $c -replace 'm_slots\s*=\s*''3''', "m_slots = '2'"
+            $c = $c -replace '3%-124\.124s', '2%-124.124s'
             $c = $c -replace '"MMDVM"', '"MMDVM_HS_Hat"'
             if ($c -ne $orig) {
               Write-Host "Patched $($_.Name)"
