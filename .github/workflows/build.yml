@@ -21,12 +21,15 @@ jobs:
         run: |
           Get-ChildItem -Path DMRGateway -Filter "*.cpp" | ForEach-Object {
             $c = Get-Content $_.FullName -Raw
-            $orig = $c
-            $c = $c -replace "'3',", "'2',"
-            $c = $c -replace '3%-124\.124s', '2%-124.124s'
-            $c = $c -replace '"MMDVM"', '"MMDVM_HS_Hat"'
-            if ($c -ne $orig) {
-              Write-Host "Patched $($_.Name)"
+            if ($c -match '124\.124s') {
+              Write-Host "=== Found in $($_.Name) ==="
+              ($c -split "`n" | Where-Object { $_ -match '124\.124s|m_url|m_description' }) | ForEach-Object { Write-Host $_ }
+              $c = $c -replace '(\b)3(U?\s*,)', '${1}2${2}'
+              $c = $c -replace "'3'", "'2'"
+              $c = $c -replace '"MMDVM"', '"MMDVM_HS_Hat"'
+              Set-Content $_.FullName -Value $c -NoNewline
+            } elseif ($c -match '"MMDVM"') {
+              $c = $c -replace '"MMDVM"', '"MMDVM_HS_Hat"'
               Set-Content $_.FullName -Value $c -NoNewline
             }
           }
